@@ -52,9 +52,10 @@ Source: "{localappdata}\{#MyAppName}\Cache\downloads\ffmpeg-{#FFmpegHash}.zip"; 
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "explorer"; Description: "Install in File Explorer"; Flags: unchecked checkedonce
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\application\.venv\Scripts\pythonw.exe"; Parameters: "-I -m fastvideocropper.installed"; WorkingDir: "{app}"; IconFilename: "{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"
+Name: "{userprograms}\{#MyAppName}"; Filename: "{app}\application\.venv\Scripts\pythonw.exe"; Parameters: "-I -m fastvideocropper.installed"; WorkingDir: "{app}"; IconFilename: "{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\application\.venv\Scripts\pythonw.exe"; Parameters: "-I -m fastvideocropper.installed"; WorkingDir: "{app}"; IconFilename: "{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"; Tasks: desktopicon
 
 [InstallDelete]
@@ -63,6 +64,7 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Run]
 Filename: "{app}\tools\uv\uv.exe"; Parameters: "sync --project ""{app}\application"" --python ""{app}\runtime\python\python.exe"" --no-python-downloads --locked --no-dev --no-editable --no-config --no-cache"; StatusMsg: "Installing locked Python dependencies..."; Flags: runhidden logoutput
+Filename: "{app}\application\.venv\Scripts\pythonw.exe"; Parameters: "-I -m fastvideocropper.installed --install-explorer"; WorkingDir: "{app}"; StatusMsg: "Installing File Explorer integration..."; Tasks: explorer
 ; postinstall is checked by default; omit unchecked to launch on Finish.
 Filename: "{app}\application\.venv\Scripts\pythonw.exe"; Parameters: "-I -m fastvideocropper.installed"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
@@ -73,31 +75,10 @@ Type: filesandordirs; Name: "{app}\runtime"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\FastVideoCropper"; Flags: dontcreatekey uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\FastVideoCropper"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"""; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\FastVideoCropper\command"; ValueType: string; ValueData: """{app}\application\.venv\Scripts\pythonw.exe"" -I -m fastvideocropper.installed ""%1"""; Flags: dontcreatekey
 Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\FastVideoCropper"; Flags: dontcreatekey uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\FastVideoCropper"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"""; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\FastVideoCropper\command"; ValueType: string; ValueData: """{app}\application\.venv\Scripts\pythonw.exe"" -I -m fastvideocropper.installed ""%V"""; Flags: dontcreatekey
 Root: HKCU; Subkey: "Software\Classes\Drive\shell\FastVideoCropper"; Flags: dontcreatekey uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Drive\shell\FastVideoCropper"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"""; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\Drive\shell\FastVideoCropper\command"; ValueType: string; ValueData: """{app}\application\.venv\Scripts\pythonw.exe"" -I -m fastvideocropper.installed ""%1"""; Flags: dontcreatekey
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mp4\shell\FastVideoCropper"; Flags: dontcreatekey uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mp4\shell\FastVideoCropper"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"""; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mp4\shell\FastVideoCropper"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mp4\shell\FastVideoCropper\command"; ValueType: string; ValueData: """{app}\application\.venv\Scripts\pythonw.exe"" -I -m fastvideocropper.installed ""%1"""; Flags: dontcreatekey
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mkv\shell\FastVideoCropper"; Flags: dontcreatekey uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mkv\shell\FastVideoCropper"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"""; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mkv\shell\FastVideoCropper"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mkv\shell\FastVideoCropper\command"; ValueType: string; ValueData: """{app}\application\.venv\Scripts\pythonw.exe"" -I -m fastvideocropper.installed ""%1"""; Flags: dontcreatekey
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mov\shell\FastVideoCropper"; Flags: dontcreatekey uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mov\shell\FastVideoCropper"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"""; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mov\shell\FastVideoCropper"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.mov\shell\FastVideoCropper\command"; ValueType: string; ValueData: """{app}\application\.venv\Scripts\pythonw.exe"" -I -m fastvideocropper.installed ""%1"""; Flags: dontcreatekey
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.avi\shell\FastVideoCropper"; Flags: dontcreatekey uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.avi\shell\FastVideoCropper"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"""; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.avi\shell\FastVideoCropper"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.avi\shell\FastVideoCropper\command"; ValueType: string; ValueData: """{app}\application\.venv\Scripts\pythonw.exe"" -I -m fastvideocropper.installed ""%1"""; Flags: dontcreatekey
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.webm\shell\FastVideoCropper"; Flags: dontcreatekey uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.webm\shell\FastVideoCropper"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"""; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.webm\shell\FastVideoCropper"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Flags: dontcreatekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.webm\shell\FastVideoCropper\command"; ValueType: string; ValueData: """{app}\application\.venv\Scripts\pythonw.exe"" -I -m fastvideocropper.installed ""%1"""; Flags: dontcreatekey

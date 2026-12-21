@@ -39,8 +39,10 @@ environments must remain at their installation path.
 
 The stable upgrade AppId is `electblake.FastVideoCropper`. Upgrading removes the
 old 0.2.0 frozen executable and `_internal` tree. Shortcuts use the installed
-`pythonw.exe` and `fastvideocropper.installed` module. Explorer registration uses
-the same module so private FFmpeg paths survive context-menu launches.
+`pythonw.exe` and `fastvideocropper.installed` module. The per-user Start menu
+shortcut is independent of the desktop shortcut task. The optional **Install in
+File Explorer** task uses the same registration as the app's Help menu. Setup
+leaves existing Explorer registrations intact when that task is cleared.
 Uninstall removes downloaded tools and the generated private Python environment;
 QSettings preferences remain outside the installation directory.
 

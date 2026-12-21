@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-21
+
+### Added
+
+- Added an opt-in **Install in File Explorer** checkbox to Windows Setup.
+
+### Fixed
+
+- Targeted the current user's Start menu directly, including when the desktop shortcut is disabled.
+- Preserved existing File Explorer registrations when the setup option is cleared.
+- Fixed File Explorer launches from drive roots by preserving the quoted directory argument.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added

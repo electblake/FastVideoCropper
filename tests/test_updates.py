@@ -67,6 +67,7 @@ def test_releases_link_and_competing_operation(controller, monkeypatch):
 def test_manual_update_flow(controller, qtbot, monkeypatch, tmp_path):
     c = controller
     dialog = c.update_dialog
+    monkeypatch.setattr(updates, "APP_VERSION", "0.9.0")
     monkeypatch.setattr(updates.platform, "system", lambda: "Windows")
     monkeypatch.setattr(updates.platform, "machine", lambda: "AMD64")
     payload = b"x" * (256 * 1024 + 100)

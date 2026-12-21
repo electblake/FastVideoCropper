@@ -12,9 +12,11 @@ APP_MODULE = "fastvideocropper"
 ICON_NAME = f"{APP_NAME}-blue.ico"
 
 CONTEXTS = (
-    (r"Software\Classes\Directory\shell", "%1"),
-    (r"Software\Classes\Directory\Background\shell", "%V"),
-    (r"Software\Classes\Drive\shell", "%1"),
+    # End directory arguments with a dot so a root's trailing backslash
+    # cannot escape the closing quote in the Windows command line.
+    (r"Software\Classes\Directory\shell", r"%1\."),
+    (r"Software\Classes\Directory\Background\shell", r"%V\."),
+    (r"Software\Classes\Drive\shell", r"%1\."),
     (r"Software\Classes\SystemFileAssociations\.mp4\shell", "%1"),
     (r"Software\Classes\SystemFileAssociations\.mkv\shell", "%1"),
     (r"Software\Classes\SystemFileAssociations\.mov\shell", "%1"),

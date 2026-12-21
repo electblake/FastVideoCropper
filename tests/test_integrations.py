@@ -44,6 +44,13 @@ def test_install_commands_and_reinstall(monkeypatch, tmp_path, module, icon_name
             key = rf"Software\Classes\SystemFileAssociations\{extension}\shell\FastVideoCropper"
             assert values[key, "MultiSelectModel"] == "Player"
             assert values[key + r"\command", ""] == f'{launcher} "%1"'
+        for context, target in (
+            (r"Directory\shell", r"%1\."),
+            (r"Directory\Background\shell", r"%V\."),
+            (r"Drive\shell", r"%1\."),
+        ):
+            key = rf"Software\Classes\{context}\FastVideoCropper\command"
+            assert values[key, ""] == f'{launcher} "{target}"'
     assert all(
         call.args[0] == registry.HKEY_CURRENT_USER
         for call in registry.CreateKeyEx.call_args_list
