@@ -1,0 +1,3 @@
+interface:
+  display_name: "Release This"
+  short_description: "Build, tag, and publish FastVideoCropper"
