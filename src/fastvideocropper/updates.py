@@ -77,7 +77,7 @@ class UpdateDialog(QDialog):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle("Software Update")
+        self.setWindowTitle("Software update")
         self.setWindowModality(Qt.WindowModality.WindowModal)
         self.setMinimumWidth(460)
         self.busy = False
@@ -90,11 +90,14 @@ class UpdateDialog(QDialog):
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.progress = QProgressBar()
+        self.progress.hide()
         layout.addWidget(self.progress)
         buttons = QHBoxLayout()
-        self.download_button = QPushButton("Download Update")
-        self.install_button = QPushButton("Quit and Install")
+        self.download_button = QPushButton("Download update")
+        self.install_button = QPushButton("Quit and install")
         self.close_button = QPushButton("Close")
+        self.download_button.hide()
+        self.install_button.hide()
         for button in (self.download_button, self.install_button, self.close_button):
             button.setAutoDefault(False)
             buttons.addWidget(button)
@@ -105,7 +108,10 @@ class UpdateDialog(QDialog):
 
     def set_busy(self, busy):
         self.busy = busy
-        self.download_button.setEnabled(not busy and self.available and not self.ready)
+        download_available = self.available and not self.ready
+        self.download_button.setVisible(download_available)
+        self.download_button.setEnabled(not busy and download_available)
+        self.install_button.setVisible(self.ready)
         self.install_button.setEnabled(not busy and self.ready)
         self.close_button.setEnabled(not busy)
         self.busy_changed.emit(busy)
@@ -128,6 +134,7 @@ class UpdateDialog(QDialog):
         self.release = None
         self.status.setText("Checking for updates…")
         self.progress.setRange(0, 0)
+        self.progress.show()
         self.set_busy(True)
         self.show()
         worker = UpdateWorker(self)
@@ -140,17 +147,18 @@ class UpdateDialog(QDialog):
         version = release["tag_name"].removeprefix("v")
         self.available = version_tuple(version) > version_tuple(APP_VERSION)
         self.status.setText(
-            f"Installed: {APP_VERSION} · Latest: {version}\n"
-            + ("Update available" if self.available else "Up to date")
+            f"Version {version} is available (installed: {APP_VERSION})."
+            if self.available
+            else f"Version {APP_VERSION} is up to date."
         )
-        self.progress.setRange(0, 1000)
-        self.progress.setValue(0)
+        self.progress.hide()
         self.set_busy(False)
 
     def download(self):
         asset = installer_asset(self.release)
-        self.status.setText(f"Downloading {asset['name']}…")
+        self.status.setText("Downloading update…")
         self.progress.setRange(0, 0)
+        self.progress.show()
         self.set_busy(True)
         worker = UpdateWorker(self, asset)
         worker.progress.connect(self.download_progress)
@@ -168,7 +176,8 @@ class UpdateDialog(QDialog):
         self.ready = True
         self.progress.setRange(0, 1000)
         self.progress.setValue(1000)
-        self.status.setText("Download complete. Quit and install when ready.")
+        self.progress.hide()
+        self.status.setText("Update downloaded")
         self.set_busy(False)
 
     def install(self):

@@ -32,10 +32,13 @@ def test_versions(controller, latest, available, monkeypatch):
     dialog.checked({"tag_name": f"v{latest}", "assets": []})
     assert dialog.available is available
     assert dialog.download_button.isEnabled() is available
-    assert dialog.status.text() == (
-        f"Installed: {updates.APP_VERSION} · Latest: {latest}\n"
-        + ("Update available" if available else "Up to date")
+    assert dialog.download_button.isHidden() == (not available)
+    expected = (
+        f"Version {latest} is available (installed: {updates.APP_VERSION})."
+        if available
+        else f"Version {updates.APP_VERSION} is up to date."
     )
+    assert dialog.status.text() == expected
 
 
 def test_exact_asset_required(monkeypatch):
@@ -60,7 +63,6 @@ def test_releases_link_and_competing_operation(controller, monkeypatch):
     controller.running = True
     controller.update_enabled()
     assert not controller.check_update_action.isEnabled()
-    assert not controller.check_update_button.isEnabled()
     controller.running = False
 
 
@@ -113,6 +115,7 @@ def test_manual_update_flow(controller, qtbot, monkeypatch, tmp_path):
     assert dialog.minimumWidth() == 460
     assert dialog.status.wordWrap()
     assert dialog.progress.maximum() == 0
+    assert dialog.progress.isVisible()
     assert not c.window.centralWidget().isEnabled()
     for button in (dialog.download_button, dialog.install_button, dialog.close_button):
         assert not button.isEnabled()
@@ -134,6 +137,8 @@ def test_manual_update_flow(controller, qtbot, monkeypatch, tmp_path):
     qtbot.waitUntil(lambda: not dialog.busy and not dialog.workers)
     assert dialog.download_button.isEnabled()
     assert not dialog.install_button.isEnabled()
+    assert dialog.install_button.isHidden()
+    assert dialog.progress.isHidden()
     gate.clear()
     dialog.download_button.click()
     assert dialog.progress.maximum() == 0
@@ -148,9 +153,12 @@ def test_manual_update_flow(controller, qtbot, monkeypatch, tmp_path):
     assert dialog.installer_path == tmp_path / "updates" / asset["name"]
     assert dialog.installer_path.read_bytes() == payload
     assert dialog.progress.value() == 1000
-    assert dialog.status.text() == "Download complete. Quit and install when ready."
+    assert dialog.status.text() == "Update downloaded"
+    assert dialog.progress.isHidden()
     assert not dialog.download_button.isEnabled()
+    assert dialog.download_button.isHidden()
     assert dialog.install_button.isEnabled()
+    assert dialog.install_button.isVisible()
     dialog.close_button.click()
     assert not dialog.isVisible()
     assert c.window.pending_installer is None

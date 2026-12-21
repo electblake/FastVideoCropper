@@ -268,7 +268,7 @@ def test_merge_ignores_editing_settings_and_exports(controller, qtbot, source):
     c.export_with_encoder("libx265")
     assert not c.merge_segments_action.isEnabled()
     qtbot.waitUntil(lambda: not c.running, timeout=30000)
-    assert c.window.statusBar().currentMessage() == "Complete — 1 segments saved"
+    assert c.window.statusBar().currentMessage() == "Saved 1 segment"
     metadata = json.loads(
         subprocess.check_output(
             ["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(c.output)],
@@ -319,7 +319,7 @@ def test_add_full_timeline_segment(controller, qtbot, source, trigger):
     assert c.active_segment == c.segment_list.currentRow() == 0
     assert c.rect() == (0, 0, 320, 240)
     assert c.crop_page.isEnabled() and c.export_button.isEnabled()
-    assert status.currentMessage() == "Added segment covering the full timeline"
+    assert not status.currentMessage()
     c.set_rect((20, 30, 160, 120))
     c.seek_segment(3000)
     c.split_segment_action.trigger()
@@ -333,7 +333,10 @@ def test_add_full_timeline_segment(controller, qtbot, source, trigger):
     assert c.active_segment == 1
     assert c.player.position() == 3000
     assert c.rect() == (20, 30, 160, 120)
-    assert status.currentMessage() == "No segment added — segments already exist"
+    assert (
+        status.currentMessage()
+        == "Use Split segment to add a segment to this timeline."
+    )
     c.clear_segments_action.trigger()
     c.add_segment_button.click()
     assert [(s.start, s.end) for s in c.segments] == [(0, 8)]
@@ -399,19 +402,13 @@ def test_automatically_create_first_segment(
     assert c.segment_list.count() == len(c.segment_regions) == 1
     assert c.active_segment == c.segment_list.currentRow() == 0
     assert c.export_button.isEnabled()
-    assert (
-        c.window.statusBar().currentMessage()
-        == "Added segment covering the full timeline"
-    )
+    assert not c.window.statusBar().currentMessage()
     segment = c.segments[0]
     c.load(c.index)
     qtbot.waitUntil(lambda: c.ready and not c.load_timer.isActive(), timeout=15000)
     assert c.segments == [segment]
     assert c.segments[0] is segment
-    assert (
-        c.window.statusBar().currentMessage()
-        == "No segment added — segments already exist"
-    )
+    assert not c.window.statusBar().currentMessage()
     c.window.close()
 
     restored = app.Application()
@@ -663,7 +660,7 @@ def test_load_crop_rotate_export(controller, qtbot, source, tmp_path):
     c.export()
     assert not c.next.isEnabled()
     qtbot.waitUntil(lambda: not c.running, timeout=30000)
-    assert c.window.statusBar().currentMessage() == "Complete — 1 segments saved"
+    assert c.window.statusBar().currentMessage() == "Saved 1 segment"
     assert source in c.done
     assert c.output.exists()
     c.load(1)
@@ -687,7 +684,7 @@ def test_detect_select_clear_segments(
     assert not hasattr(c, "range_region")
     c.detection_progress(3, 1)
     assert c.progress.value() == 50
-    assert "3.0 / 6.0 s scanned • 1 cuts found" in c.window.statusBar().currentMessage()
+    assert c.window.statusBar().currentMessage() == "Detecting scenes (1 cut found)"
 
     def accept_detection():
         dialog = next(
@@ -710,9 +707,7 @@ def test_detect_select_clear_segments(
     assert not c.open_action.isEnabled()
     qtbot.waitUntil(lambda: not c.detecting, timeout=15000)
     assert c.progress.value() == 100
-    assert (
-        c.window.statusBar().currentMessage() == "Scene detection complete — 3 segments"
-    )
+    assert c.window.statusBar().currentMessage() == "Detected 3 segments"
     assert [(s.start, s.end) for s in c.segments] == [(0, 2), (2, 4), (4, 6)]
     assert c.segment_list.count() == 3
     assert c.scene_scan.framestep == 2
@@ -817,7 +812,7 @@ def test_export_segments_with_independent_crops(controller, qtbot, source, previ
     c.export()
     assert not c.clear_segments_action.isEnabled()
     qtbot.waitUntil(lambda: not c.running, timeout=30000)
-    assert c.window.statusBar().currentMessage() == "Complete — 2 segments saved"
+    assert c.window.statusBar().currentMessage() == "Saved 2 segments"
     assert source in c.done
     assert len(observed) == 2
     for index, (row, rect, rotation, locked, size, playing) in enumerate(observed):
@@ -1191,14 +1186,14 @@ def test_final_export_unloads_video(
     qtbot.waitUntil(lambda: not c.running, timeout=30000)
     assert source in c.done
     assert c.output.exists()
-    assert c.window.statusBar().currentMessage() == "Complete — 2 segments saved"
+    assert c.window.statusBar().currentMessage() == "Saved 2 segments"
     assert c.player.source().isEmpty() == advance
     assert c.ready == (not advance)
     assert c.view.opacity() == (0 if advance else 1)
     assert c.export_button.isEnabled() == (not advance)
     assert c.count_timer.isActive() == quit_done
     assert c.file_list.count() == 1
-    assert c.file_list.item(0).text() == f"{source.name}\nDone"
+    assert c.file_list.item(0).text() == f"{source.name}\nExported"
     if quit_done:
         assert c.count_action == "quit"
         assert c.count_now.isEnabled()
@@ -1499,7 +1494,7 @@ def test_container_fallback_exports_remaining_segments(
     assert video.read_bytes() == original
     assert c.log.toPlainText().count("Container fallback:") == 1
     assert "New output:" in c.log.toPlainText()
-    assert c.window.statusBar().currentMessage() == "Complete — 2 segments saved"
+    assert c.window.statusBar().currentMessage() == "Saved 2 segments"
     for index, job in enumerate(c.export_jobs):
         assert job.output.suffix == ".mkv"
         assert not job.output.with_suffix(suffix).exists()
@@ -1552,7 +1547,7 @@ def test_container_fallback_failure_is_not_retried(
     assert c.ready
     assert (
         c.window.statusBar().currentMessage()
-        == "FFmpeg exited with code 1 — see Process log"
+        == "FFmpeg exited with code 1. See the Log tab."
     )
 
 
@@ -1786,8 +1781,10 @@ def test_pause_resume_and_interrupt(
     c.advance.setChecked(True)
     c.export()
     qtbot.waitUntil(lambda: c.processing_position > 0, timeout=15000)
-    assert c.window.statusBar().currentMessage().startswith("Processing segment 1/")
-    assert "fps" in c.window.statusBar().currentMessage()
+    message = c.window.statusBar().currentMessage()
+    assert message.startswith("Exporting segment 1 of ")
+    assert "fps" in message
+    assert "%" not in message
     c.pause_export()
     processes = [psutil.Process(c.process.processId()), *c.suspended_children]
     assert all(p.status() == psutil.STATUS_STOPPED for p in processes)
@@ -1802,7 +1799,7 @@ def test_pause_resume_and_interrupt(
     assert not c.player.source().isEmpty()
     assert c.paths == [source]
     if finish == "stop":
-        assert c.window.statusBar().currentMessage() == "Stopped — output saved"
+        assert c.window.statusBar().currentMessage() == "Export stopped. Output saved."
         assert c.output.exists()
         result = json.loads(
             subprocess.check_output(
@@ -1820,7 +1817,9 @@ def test_pause_resume_and_interrupt(
         )
         assert 0 < float(result["format"]["duration"]) < 8
     else:
-        assert c.window.statusBar().currentMessage() == "Canceled — output deleted"
+        assert (
+            c.window.statusBar().currentMessage() == "Export canceled. Output deleted."
+        )
         assert not c.job.output.exists()
 
 
@@ -1865,7 +1864,7 @@ def test_auto_advance_with_automatic_segment(controller, qtbot, source, tmp_path
     qtbot.waitUntil(c.count_timer.isActive)
     assert c.count_action == "export"
     assert c.file_list.currentRow() == 1
-    assert c.file_list.item(0).text() == f"{source.name}\nDone"
+    assert c.file_list.item(0).text() == f"{source.name}\nExported"
     c.count_execute()
     qtbot.waitUntil(lambda: not c.running, timeout=30000)
     assert c.done == {source, other}
@@ -1890,7 +1889,7 @@ def test_auto_advance_and_countdown(controller, qtbot, source):
     c.countdown("export", 1)
     qtbot.waitUntil(lambda: c.running, timeout=5000)
     qtbot.waitUntil(lambda: not c.running, timeout=15000)
-    assert c.window.statusBar().currentMessage() == "Complete — 1 segments saved"
+    assert c.window.statusBar().currentMessage() == "Saved 1 segment"
 
 
 @pytest.mark.parametrize(
@@ -1939,7 +1938,7 @@ def test_anamorphic_view_maps_to_source_pixels(
     c.export()
     assert c.job.rect == rect
     qtbot.waitUntil(lambda: not c.running, timeout=15000)
-    assert c.window.statusBar().currentMessage() == "Complete — 1 segments saved"
+    assert c.window.statusBar().currentMessage() == "Saved 1 segment"
     result = json.loads(
         subprocess.check_output(
             [
@@ -1994,7 +1993,7 @@ def test_embedded_rotation_coordinates(controller, qtbot, source, tmp_path):
     c.replace_segments([(0, 1)])
     c.export()
     qtbot.waitUntil(lambda: not c.running, timeout=15000)
-    assert c.window.statusBar().currentMessage() == "Complete — 1 segments saved"
+    assert c.window.statusBar().currentMessage() == "Saved 1 segment"
 
 
 def test_drop_on_video_viewport(controller, qtbot, source):
@@ -2527,10 +2526,7 @@ def test_detect_crop_selected_segment(
     assert not c.detect_crop_action.isEnabled()
     assert not c.segment_list.isEnabled()
     qtbot.waitUntil(lambda: not c.running, timeout=15000)
-    assert (
-        c.window.statusBar().currentMessage()
-        == "Crop detection complete — selected segment updated"
-    )
+    assert c.window.statusBar().currentMessage() == "Detected crop applied"
     assert c.rect() == ((40, 20, 240, 200) if rotation == 0 else (20, 80, 200, 480))
     assert c.segments[0].rect == original
     assert c.active_segment == 1
@@ -2601,7 +2597,7 @@ def test_scene_detection_without_segments(
     if result == "failed":
         assert message.startswith("FFmpeg exited with code")
     else:
-        assert message == "Scene detection complete — 0 segments"
+        assert message == "Detected 0 segments"
 
 
 @pytest.mark.parametrize("auto_segment", [False, True])
@@ -2621,7 +2617,7 @@ def test_scene_detection_replacement_confirmation(
     def answer_confirmation():
         dialog = QApplication.activeModalWidget()
         assert isinstance(dialog, QMessageBox)
-        assert "clear all existing segments" in dialog.text()
+        assert "individual crop edits will be lost" in dialog.text()
         dialog.button(
             QMessageBox.StandardButton.Yes
             if confirm
@@ -2806,6 +2802,7 @@ def test_files_selection_and_append(controller, qtbot, source, tmp_path, monkeyp
     assert c.file_list.currentRow() == c.index == 0
     assert c.file_list.item(1).data(Qt.ItemDataRole.UserRole) == other
     assert c.file_list.item(1).toolTip() == str(other)
+    assert c.file_list.item(1).text() == other.name
     c.add_segment_button.click()
     c.set_rect((20, 30, 160, 120))
     c.file_list.setFocus()
@@ -2840,6 +2837,18 @@ def test_files_selection_and_append(controller, qtbot, source, tmp_path, monkeyp
     assert c.file_list.count() == 2
     assert c.file_list.currentRow() == 0
     assert c.rect() == (20, 30, 160, 120)
+    added = [tmp_path / "third.mp4", tmp_path / "fourth.mp4"]
+    for path in added:
+        path.write_bytes(source.read_bytes())
+    monkeypatch.setattr(
+        app.VideoFileDialog, "selectedFiles", lambda self: [str(path) for path in added]
+    )
+    c.open_button.click()
+    qtbot.waitUntil(lambda: c.ready, timeout=15000)
+    assert [
+        c.file_list.item(i).data(Qt.ItemDataRole.UserRole)
+        for i in range(c.file_list.count())
+    ] == [source, other, *added]
 
 
 @pytest.mark.parametrize("placement", ["right", "floating", "hidden"])
@@ -2850,6 +2859,10 @@ def test_files_dock_persistence_and_reset(controller, qtbot, placement):
     dock = c.files_dock
     assert dock.windowTitle() == "Files"
     assert c.window.dockWidgetArea(dock) == Qt.DockWidgetArea.LeftDockWidgetArea
+    layout = dock.widget().layout()
+    assert layout.indexOf(c.open_button) == layout.indexOf(c.file_list) + 1
+    assert c.open_button.isVisible()
+    assert c.open_button.text() == "Add videos…"
     for widget in (
         c.open_button,
         c.previous,
@@ -2860,7 +2873,7 @@ def test_files_dock_persistence_and_reset(controller, qtbot, placement):
         c.clear_files_button,
     ):
         assert dock.isAncestorOf(widget)
-    assert c.locate.text() == "Open Output Folder"
+    assert c.locate.text() == "Show output file"
     c.window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
     if placement == "floating":
         dock.setFloating(True)

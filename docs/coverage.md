@@ -8,7 +8,7 @@ keyboard. No custom fonts, themes, or widget painting.
 - Multiple-file picker and drag/drop, queue position, previous/next, done state.
 - Mixed file/folder input through the existing picker, Files panel drops, and
   launch arguments; immediate folder videos append without duplicate paths.
-- Explicit Select none and Clear files controls; unloading preserves the list and
+- Deselect video and Clear files controls. Unloading preserves the list and
   cached segments, while clearing removes them. Switching releases the old source.
 - Qt Multimedia source playback, pause, mute, millisecond position display,
   native scrubber with 250 ms keyboard increments.
@@ -50,7 +50,7 @@ keyboard. No custom fonts, themes, or widget painting.
 
 ## Release channel
 
-Help → Check for Updates queries the latest release of
+Help → Check for updates queries the latest release of
 `electblake/fastvideocropper`. Downloads use the installer asset matching the
 application version and Windows architecture. Installation starts after the
 application exits. The original application's releases remain a separate

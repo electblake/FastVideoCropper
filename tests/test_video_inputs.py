@@ -179,9 +179,9 @@ def test_folder_drop(controller, qtbot, source, folder, target, populated, actio
     assert drop.isAccepted()
     assert confirmation == {
         "path": str(folder),
-        "checkbox": "Import recursively",
+        "checkbox": "Include subfolders",
         "checked": False,
-        "import_button": "Import folder",
+        "import_button": "Import",
         "paths": before_drop,
     }
     if action in ("cancel", "dismiss"):

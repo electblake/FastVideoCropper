@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-21
+
+### Changed
+
+- Moved **Add videos…** below the Files list, where it stays visible while scrolling.
+- Simplified labels and feedback for folder imports, detection, exports, updates, and Windows Setup.
+- Removed duplicate update controls from Settings and kept them in the Help menu.
+
 ## [0.10.0] - 2026-12-21
 
 ### Added

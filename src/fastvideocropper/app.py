@@ -219,7 +219,7 @@ class Application(QObject):
         self.update_dialog = UpdateDialog(self.window)
         self.update_dialog.busy_changed.connect(self.update_busy)
         self.update_dialog.install_requested.connect(self.install_update)
-        self.window.setWindowTitle(f"{APP_NAME} {APP_VERSION}")
+        self.window.setWindowTitle(APP_NAME)
         self.window.resize(1200, 800)
         self.window.setAcceptDrops(True)
         # Auto frame threading can exhaust Qt's audio buffer before a low-FPS
@@ -343,37 +343,28 @@ class Application(QObject):
         view_menu = self.window.menuBar().addMenu("&View")
         help_menu = self.window.menuBar().addMenu("&Help")
         self.check_update_action = help_menu.addAction(
-            "Check for Updates", self.check_updates
+            "Check for updates", self.check_updates
         )
-        help_menu.addAction("View Releases", self.view_releases)
+        help_menu.addAction("View releases", self.view_releases)
         self.explorer_dialog = QDialog(self.window)
-        self.explorer_dialog.setWindowTitle("Install in File Explorer")
-        extras = QVBoxLayout(self.explorer_dialog)
-        explorer = QGroupBox("File Explorer")
-        explorer_layout = QVBoxLayout(explorer)
-        hint = QLabel(
-            f"Add Open in {integrations.APP_NAME} to right-click menus "
-            "for video files (including multiple selections), folders, "
-            "folder backgrounds, and drives."
-        )
-        hint.setWordWrap(True)
-        explorer_layout.addWidget(hint)
-        self.install_button = QPushButton("Install in File Explorer")
+        self.explorer_dialog.setWindowTitle("File Explorer integration")
+        explorer_layout = QVBoxLayout(self.explorer_dialog)
+        self.install_button = QPushButton("Add context menu command")
         self.install_button.clicked.connect(self.install_explorer)
         explorer_layout.addWidget(
             self.install_button, alignment=Qt.AlignmentFlag.AlignLeft
         )
         self.install_status = QLabel()
         explorer_layout.addWidget(self.install_status)
-        extras.addWidget(explorer)
-        help_menu.addAction("Install in File Explorer", self.explorer_dialog.show)
+        self.install_status.hide()
+        help_menu.addAction("Install in File Explorer…", self.explorer_dialog.show)
         help_menu.addAction(
-            "Original application releases…",
+            "Original VideoCropper releases",
             lambda: QDesktopServices.openUrl(
                 QUrl("https://github.com/electblake/VideoCropper/releases")
             ),
         )
-        help_menu.addAction("Show settings", self.show_settings)
+        help_menu.addAction("View saved settings…", self.show_settings)
         help_menu.addAction("Save diagnostic report…", self.save_report)
         root = QWidget()
         layout = QVBoxLayout(root)
@@ -385,7 +376,6 @@ class Application(QObject):
         self.files_dock.setWidget(files)
         self.window.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.files_dock)
         view_menu.addAction(self.files_dock.toggleViewAction())
-        self.open_button = self.button("Open videos…", self.open_files, files_layout)
         self.file_list = QListWidget()
         files.setAcceptDrops(True)
         self.file_list.setAcceptDrops(True)
@@ -396,6 +386,7 @@ class Application(QObject):
         )
         self.file_list.currentRowChanged.connect(self.select_file)
         files_layout.addWidget(self.file_list, 1)
+        self.open_button = self.button("Add videos…", self.open_files, files_layout)
         header = QHBoxLayout()
         self.open_action = action
         self.previous = self.button(
@@ -403,10 +394,10 @@ class Application(QObject):
         )
         self.next = self.button("Next", lambda: self.load(self.index + 1), header)
         files_layout.addLayout(header)
-        self.locate = self.button(
-            "Open Output Folder", self.locate_output, files_layout
+        self.locate = self.button("Show output file", self.locate_output, files_layout)
+        self.select_none_button = self.button(
+            "Deselect video", self.unload, files_layout
         )
-        self.select_none_button = self.button("Select none", self.unload, files_layout)
         self.clear_files_button = self.button(
             "Clear files", self.clear_files, files_layout
         )
@@ -549,9 +540,9 @@ class Application(QObject):
             button = QToolButton()
             button.setText(text)
             button.setAccessibleName(text)
-            button.setToolTip(text)
             button.setAutoRepeat(icon is None)
             if icon is not None:
+                button.setToolTip(text)
                 button.setIcon(self.window.style().standardIcon(icon))
             button.clicked.connect(slot)
             buttons.addWidget(button)
@@ -575,7 +566,7 @@ class Application(QObject):
         left_layout.addWidget(self.transport)
         self.progress = QProgressBar()
         left_layout.addWidget(self.progress)
-        self.window.statusBar().showMessage("Ready")
+        self.window.statusBar().clearMessage()
         process_buttons = QGridLayout()
         process_buttons.setDefaultPositioning(3, Qt.Orientation.Horizontal)
         for column in range(3):
@@ -597,6 +588,9 @@ class Application(QObject):
         )
         left_layout.addLayout(process_buttons)
         self.export_button = self.button("Export segments", self.export, left_layout)
+        self.export_button.setToolTip(
+            "Replaces existing exports with matching filenames."
+        )
         self.export_button.setProperty("variant", "primary")
         self.export_button.setProperty("buttonSize", "large")
         export_controls = QGridLayout()
@@ -613,14 +607,10 @@ class Application(QObject):
         self.pause.setProperty("buttonSize", "medium")
         left_layout.addLayout(export_controls)
         self.remember_crop = QCheckBox("Remember crop settings")
-        self.remember_crop.setToolTip(
-            "Restore the last crop, rotation, aspect preset, aspect lock, and padding "
-            "for new videos. Crop position and size scale with the video dimensions."
-        )
-        self.auto_segment = QCheckBox("Automatically create first segment")
-        self.advance = QCheckBox("Load next after completion")
-        self.auto = QCheckBox("Auto-run next")
-        self.quit_done = QCheckBox("Quit when done")
+        self.auto_segment = QCheckBox("Add segment on load")
+        self.advance = QCheckBox("Load next video after export")
+        self.auto = QCheckBox("Automatically export next video")
+        self.quit_done = QCheckBox("Quit after final export")
         process_options = QGridLayout()
         process_options.setColumnStretch(0, 1)
         process_options.setColumnStretch(1, 1)
@@ -653,7 +643,7 @@ class Application(QObject):
         view_menu.addAction(self.segments_dock.toggleViewAction())
         view_menu.addSeparator()
         self.reset_layout_action = view_menu.addAction(
-            "&Reset Layout", self.reset_layout
+            "&Reset layout", self.reset_layout
         )
         self.segment_list = QListWidget()
         self.segment_list.setAccessibleName("Video segments")
@@ -665,7 +655,7 @@ class Application(QObject):
         form = QFormLayout(self.crop_page)
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.fields = []
-        for label in ["&X (%)", "&Y (%)", "&Width (pixels)", "&Height (pixels)"]:
+        for label in ["&X (%)", "&Y (%)", "&Width (px)", "&Height (px)"]:
             field = QDoubleSpinBox()
             field.setDecimals(2)
             field.setRange(0, 100000)
@@ -687,23 +677,22 @@ class Application(QObject):
             row = QHBoxLayout()
             row.addWidget(field, 1)
             reset = self.button(
-                "Zero", lambda checked=False, field=field: field.setValue(0), row
+                "Reset", lambda checked=False, field=field: field.setValue(0), row
             )
             reset.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
             reset.setAccessibleName(f"Reset padding {axis} to zero")
-            reset.setToolTip(f"Set padding {axis} to 0 px")
             form.addRow(f"Padding {axis}", row)
             self.padding_fields.append(field)
             field.valueChanged.connect(self.geometry_changed)
         padding_reset_row = QHBoxLayout()
         self.button(
-            "Zero both",
+            "Reset padding",
             lambda: (
                 self.padding_fields[0].setValue(0),
                 self.padding_fields[1].setValue(0),
             ),
             padding_reset_row,
-        ).setToolTip("Set padding X and Y to 0 px")
+        )
         padding_reset_row.addStretch()
         form.addRow("", padding_reset_row)
         rotation = QVBoxLayout()
@@ -793,28 +782,30 @@ class Application(QObject):
         self.icon.currentIndexChanged.connect(self.update_enabled)
         options_form.addRow(appearance)
         self.notify = self.preference(
-            "Notify on completion", "notify", False, options_form
+            "Notify after export", "notify", False, options_form
         )
         self.preview = self.preference(
-            "Preview while processing", "preview", True, options_form
+            "Preview during processing", "preview", True, options_form
         )
         self.preview.toggled.connect(self.preview_changed)
-        self.wheel = self.preference("Mouse-wheel zoom", "wheel", False, options_form)
+        self.wheel = self.preference(
+            "Zoom with mouse wheel", "wheel", False, options_form
+        )
         self.square = self.preference(
             "Square-pixel output", "square", False, options_form
         )
         self.encoder = QComboBox()
-        self.encoder.addItem("CPU — HEVC", "libx265")
-        self.encoder.addItem("Auto GPU — HEVC", "auto")
+        self.encoder.addItem("CPU", "libx265")
+        self.encoder.addItem("Automatic GPU", "auto")
         encoders = subprocess.check_output(
             [self.ffmpeg, "-hide_banner", "-encoders"],
             creationflags=subprocess.CREATE_NO_WINDOW,
         ).decode()
         self.compiled_encoders = encoders
         for name, key in [
-            ("NVIDIA — HEVC", "hevc_nvenc"),
-            ("Intel — HEVC", "hevc_qsv"),
-            ("AMD — HEVC", "hevc_amf"),
+            ("NVIDIA", "hevc_nvenc"),
+            ("Intel", "hevc_qsv"),
+            ("AMD", "hevc_amf"),
         ]:
             if key in encoders:
                 self.encoder.addItem(name, key)
@@ -824,32 +815,19 @@ class Application(QObject):
         self.encoder.currentIndexChanged.connect(
             lambda: self.settings.setValue("encoder", self.encoder.currentData())
         )
-        options_form.addRow("&Encoder", self.encoder)
+        options_form.addRow("HEVC &encoder", self.encoder)
         self.device = QSpinBox()
         self.device.setRange(0, 32)
         self.device.setValue(self.settings.value("device", 0, int))
         self.device.valueChanged.connect(
             lambda value: self.settings.setValue("device", value)
         )
-        options_form.addRow("NVIDIA device index", self.device)
-        updates = QGroupBox("Updates")
-        updates_layout = QVBoxLayout(updates)
-        updates_layout.addWidget(QLabel(f"Installed version: {APP_VERSION}"))
-        self.check_update_button = self.button(
-            "Check for Updates", self.check_updates, updates_layout
-        )
-        self.button("View Releases", self.view_releases, updates_layout)
-        options_form.addRow(updates)
-        note = QLabel(
-            "GPU entries reflect FFmpeg build support. The selected GPU and driver must be installed."
-        )
-        note.setWordWrap(True)
-        options_form.addRow(note)
+        options_form.addRow("NVIDIA GPU index", self.device)
         self.auto_delay = QSpinBox()
         self.quit_delay = QSpinBox()
         for label, control, key, default in [
-            ("Auto-run delay", self.auto_delay, "auto_delay", 6),
-            ("Quit countdown", self.quit_delay, "quit_delay", 30),
+            ("Auto-export delay", self.auto_delay, "auto_delay", 6),
+            ("Quit delay", self.quit_delay, "quit_delay", 30),
         ]:
             control.setRange(1, 3600)
             control.setSuffix(" s")
@@ -861,6 +839,11 @@ class Application(QObject):
         options_scroll = QScrollArea()
         options_scroll.setWidgetResizable(True)
         options_scroll.setWidget(options)
+        options_scroll.setMinimumWidth(
+            options.minimumSizeHint().width()
+            + 2 * options_scroll.frameWidth()
+            + options_scroll.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
+        )
         tabs.addTab(options_scroll, "Settings")
         log_page = QWidget()
         log_layout = QVBoxLayout(log_page)
@@ -869,19 +852,16 @@ class Application(QObject):
         self.log.setMaximumBlockCount(2000)
         log_layout.addWidget(self.log, 1)
         log_buttons = QHBoxLayout()
-        self.copy_logs_button = self.button(
-            "Copy Logs to Clipboard", self.copy_logs, log_buttons
-        )
-        self.clear_logs_button = self.button("Clear Logs", self.clear_logs, log_buttons)
+        self.copy_logs_button = self.button("Copy log", self.copy_logs, log_buttons)
+        self.clear_logs_button = self.button("Clear log", self.clear_logs, log_buttons)
         log_layout.addLayout(log_buttons)
-        tabs.addTab(log_page, "Process log")
+        tabs.addTab(log_page, "Log")
         self.count_label = QLabel()
+        self.count_label.hide()
         right_layout.addWidget(self.count_label)
         count_buttons = QHBoxLayout()
-        self.count_now = self.button("Continue now", self.count_execute, count_buttons)
-        self.count_cancel = self.button(
-            "Cancel countdown", self.count_cancelled, count_buttons
-        )
+        self.count_now = self.button("", self.count_execute, count_buttons)
+        self.count_cancel = self.button("Cancel", self.count_cancelled, count_buttons)
         right_layout.addLayout(count_buttons)
         self.count_now.hide()
         self.count_cancel.hide()
@@ -898,9 +878,6 @@ class Application(QObject):
         tabs.currentChanged.connect(
             lambda value: self.settings.setValue("active_tab", value)
         )
-        self.window.statusBar().showMessage(
-            "Source preview • exports replace matching numbered segment files"
-        )
 
     def reset_layout(self):
         self.window.restoreState(self.default_window_state, 1)
@@ -911,12 +888,6 @@ class Application(QObject):
         dialog = QDialog(self.window)
         dialog.setWindowTitle("Detect segments")
         layout = QVBoxLayout(dialog)
-        description = QLabel(
-            "Find scene changes across the whole video. This replaces the current "
-            "segments; new segments inherit the current crop settings."
-        )
-        description.setWordWrap(True)
-        layout.addWidget(description)
         form = QFormLayout()
         threshold = QDoubleSpinBox()
         threshold.setRange(0, 1)
@@ -938,7 +909,6 @@ class Application(QObject):
         minimum.valueChanged.connect(
             lambda value: self.settings.setValue("scene_minimum_length", value)
         )
-        minimum.setToolTip("Ignore cuts that would create a shorter segment.")
         form.addRow("&Minimum segment length", minimum)
         framestep = QSpinBox()
         framestep.setRange(1, 2147483647)
@@ -946,9 +916,7 @@ class Application(QObject):
         framestep.valueChanged.connect(
             lambda value: self.settings.setValue("scene_framestep", value)
         )
-        framestep.setToolTip(
-            "Analyze every Nth frame. 1 checks every frame; larger steps can miss short scenes."
-        )
+        framestep.setToolTip("Larger steps are faster but can miss short scenes.")
         form.addRow("&Frame step", framestep)
         threads = QSpinBox()
         threads.setRange(0, 2147483647)
@@ -957,18 +925,12 @@ class Application(QObject):
         threads.valueChanged.connect(
             lambda value: self.settings.setValue("scene_decoder_threads", value)
         )
-        threads.setToolTip("Decoder thread count. Auto lets FFmpeg choose.")
         form.addRow("&Decoder threads", threads)
         layout.addLayout(form)
-        hint = QLabel(
-            "Lower threshold = more cuts. Increase minimum length to skip short scenes."
-        )
-        hint.setWordWrap(True)
-        layout.addWidget(hint)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Detect segments")
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Detect")
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
@@ -983,13 +945,6 @@ class Application(QObject):
         dialog = QDialog(self.window)
         dialog.setWindowTitle("Detect crop borders")
         layout = QVBoxLayout(dialog)
-        description = QLabel(
-            "Scan the selected segment and apply the detected crop frame. "
-            "With reset count 0, detection keeps the largest video area found. "
-            "Otherwise, the final detection window is used."
-        )
-        description.setWordWrap(True)
-        layout.addWidget(description)
         form = QFormLayout()
         mode = QComboBox()
         mode.addItem("Black borders", "black")
@@ -1015,21 +970,21 @@ class Application(QObject):
                 "Dimension &multiple",
                 2147483647,
                 16,
-                "Round width and height to this multiple. Use 2 for even dimensions.",
+                "Use 2 to keep both dimensions even.",
             ),
             (
                 "skip",
                 "&Skip initial frames",
                 2147483647,
                 2,
-                "Number of frames to ignore at the start of the segment.",
+                "",
             ),
             (
                 "reset_count",
-                "&Reset count (frames)",
+                "&Reset interval (frames)",
                 2147483647,
                 0,
-                "0 keeps the largest area across the segment. Otherwise restart after this many frames.",
+                "Keeps the largest area within the final detection interval.",
             ),
             (
                 "max_outliers",
@@ -1043,26 +998,28 @@ class Application(QObject):
                 "Motion threshold (&pixels)",
                 100,
                 8,
-                "Minimum motion used to locate the video area.",
+                "",
             ),
             (
                 "low",
                 "&Low edge threshold",
                 1,
                 15 / 255,
-                "Weak-edge threshold, from 0 to 1. Use a value no higher than the high threshold.",
+                "Use a value no higher than the high edge threshold.",
             ),
             (
                 "high",
                 "&High edge threshold",
                 1,
                 25 / 255,
-                "Strong-edge threshold, from 0 to 1.",
+                "",
             ),
         ]:
             field = QDoubleSpinBox() if isinstance(default, float) else QSpinBox()
             field.setObjectName(name)
             field.setRange(0, maximum)
+            if name == "reset_count":
+                field.setSpecialValueText("Whole segment")
             if isinstance(default, float):
                 field.setDecimals(6)
                 field.setSingleStep(0.01)
@@ -1132,9 +1089,7 @@ class Application(QObject):
             answer = QMessageBox.warning(
                 self.window,
                 "Replace existing segments?",
-                "Starting scene detection will clear all existing segments and their "
-                "individual crop settings. New detected segments will be created on "
-                "an empty timeline. Continue?",
+                "Existing segments and their individual crop edits will be lost.",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
                 QMessageBox.StandardButton.Cancel,
             )
@@ -1168,8 +1123,7 @@ class Application(QObject):
         duration = self.player.duration() / 1000
         self.progress.setValue(min(99, int(seconds / duration * 100)))
         self.window.statusBar().showMessage(
-            f"Detecting scenes • {self.progress.value()}% • "
-            f"{seconds:.1f} / {duration:.1f} s scanned • {cuts} cuts found"
+            f"Detecting scenes ({cuts} {'cut' if cuts == 1 else 'cuts'} found)"
         )
         if self.preview.isChecked():
             self.player.setPosition(round(seconds * 1000))
@@ -1193,15 +1147,16 @@ class Application(QObject):
         self.refresh_segments()
         self.segment_list.setCurrentRow(0)
         self.progress.setValue(100)
+        count = len(self.segments)
         self.window.statusBar().showMessage(
-            f"Scene detection complete — {len(self.segments)} segments"
+            f"Detected {count} {'segment' if count == 1 else 'segments'}"
         )
         self.update_enabled()
 
     def add_segment(self):
         if self.segments:
             self.window.statusBar().showMessage(
-                "No segment added — segments already exist"
+                "Use Split segment to add a segment to this timeline."
             )
             return
         self.count_cancelled()
@@ -1221,7 +1176,7 @@ class Application(QObject):
         self.refresh_segments()
         self.segment_list.setCurrentRow(0)
         self.update_enabled()
-        self.window.statusBar().showMessage("Added segment covering the full timeline")
+        self.window.statusBar().clearMessage()
 
     def split_segment(self):
         self.count_cancelled()
@@ -1301,7 +1256,7 @@ class Application(QObject):
         self.segments.clear()
         self.refresh_segments()
         self.progress.setValue(0)
-        self.window.statusBar().showMessage("Ready")
+        self.window.statusBar().clearMessage()
         self.update_enabled()
 
     def segment_text(self, index):
@@ -1309,14 +1264,14 @@ class Application(QObject):
         width, height = self.source_width, self.source_height
         if (self.source_rotation + segment.rotation) % 2:
             width, height = height, width
-        x, y, w, h = segment.rect
-        return (
-            f"{index + 1:02d}   {segment.start:.3f} – {segment.end:.3f} s\n"
-            f"Duration {segment.end - segment.start:.3f} s\n"
-            f"Crop {w * width:.0f} × {h * height:.0f} at {x * width:.0f}, {y * height:.0f}\n"
-            f"{segment.preset} • Rotation {segment.rotation * 90}°\n"
-            f"Padding X {segment.padding_x:+d} px / Y {segment.padding_y:+d} px per side"
+        _, _, w, h = segment.rect
+        text = (
+            f"{index + 1}. {segment.start:.3f}–{segment.end:.3f} s\n"
+            f"Crop {w * width:.0f} × {h * height:.0f} px"
         )
+        if segment.rotation:
+            text += f"\nRotated {segment.rotation * 90}°"
+        return text
 
     def refresh_segments(self):
         self.segment_list.blockSignals(True)
@@ -1352,8 +1307,11 @@ class Application(QObject):
 
     def update_segment_summary(self):
         self.update_merge_enabled()
-        if self.segments:
-            self.export_button.setText(f"Export {len(self.segments)} segments")
+        count = len(self.segments)
+        if count == 1:
+            self.export_button.setText("Export segment")
+        elif count > 1:
+            self.export_button.setText(f"Export {count} segments")
         else:
             self.export_button.setText("Export segments")
 
@@ -1445,11 +1403,11 @@ class Application(QObject):
         folder.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         folder.setWordWrap(True)
         layout.addWidget(folder)
-        recursive = QCheckBox("Import recursively")
+        recursive = QCheckBox("Include subfolders")
         layout.addWidget(recursive)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
         import_button = buttons.addButton(
-            "Import folder", QDialogButtonBox.ButtonRole.AcceptRole
+            "Import", QDialogButtonBox.ButtonRole.AcceptRole
         )
         import_button.setDefault(True)
         buttons.accepted.connect(dialog.accept)
@@ -1502,8 +1460,8 @@ class Application(QObject):
         self.file_list.blockSignals(True)
         self.file_list.clear()
         for path in self.paths:
-            status = "Done" if path in self.done else "Pending"
-            item = QListWidgetItem(f"{path.name}\n{status}", self.file_list)
+            text = f"{path.name}\nExported" if path in self.done else path.name
+            item = QListWidgetItem(text, self.file_list)
             item.setToolTip(str(path))
             item.setData(Qt.ItemDataRole.UserRole, path)
         if self.index >= 0:
@@ -1537,7 +1495,7 @@ class Application(QObject):
         # Hiding the ViewBox collapses its graphics-layout geometry on later loads.
         self.view.setOpacity(0)
         self.refresh_files()
-        self.window.statusBar().showMessage("No video selected")
+        self.window.statusBar().clearMessage()
         self.update_enabled()
 
     def clear_files(self):
@@ -1547,7 +1505,6 @@ class Application(QObject):
         self.done.clear()
         self.output = None
         self.refresh_files()
-        self.window.statusBar().showMessage("File list cleared")
         self.update_enabled()
 
     def save_crop_settings(self):
@@ -1611,7 +1568,6 @@ class Application(QObject):
             f"Metadata ready: {self.source_width} × {self.source_height}; "
             "decoding first video frame"
         )
-        self.window.statusBar().showMessage("Decoding first video frame…")
         self.player.setSource(QUrl.fromLocalFile(str(self.paths[self.index])))
         self.output = None
         self.update_enabled()
@@ -1650,7 +1606,7 @@ class Application(QObject):
         self.ready = True
         self.loading = False
         self.view.setOpacity(1)
-        self.window.statusBar().showMessage("Ready")
+        self.window.statusBar().clearMessage()
         self.log.appendPlainText("Video ready: first preview frame decoded")
         self.geometry_changed()
         self.set_aspect_lock()
@@ -1664,7 +1620,7 @@ class Application(QObject):
     def complete_load(self):
         auto_export = self.auto_export_pending
         self.auto_export_pending = False
-        if self.auto_segment.isChecked():
+        if self.auto_segment.isChecked() and not self.segments:
             self.add_segment()
         if auto_export and self.segments:
             self.countdown("export", self.auto_delay.value())
@@ -2015,8 +1971,7 @@ class Application(QObject):
         self.processing_position = self.job.start
         self.progress.setValue(0)
         self.window.statusBar().showMessage(
-            f"Starting segment {self.export_index + 1}/{len(self.export_jobs)} • "
-            f"{self.job.start:.3f} – {self.job.end:.3f} s"
+            f"Exporting segment {self.export_index + 1} of {len(self.export_jobs)}…"
         )
         self.log.appendPlainText(
             subprocess.list2cmdline([self.ffmpeg, *self.job.arguments()])
@@ -2030,7 +1985,7 @@ class Application(QObject):
         self.running = True
         self.installing = True
         self.install_status.setText("Installing…")
-        self.window.statusBar().showMessage("Installing in File Explorer…")
+        self.install_status.show()
         self.update_enabled()
         arguments = ["-I", "-m", self.launcher_module, "--install-explorer"]
         self.process.start(str(Path(sys.executable).resolve()), arguments)
@@ -2038,11 +1993,10 @@ class Application(QObject):
     def copy_logs(self):
         self.log.selectAll()
         self.log.copy()
-        self.window.statusBar().showMessage("Logs copied to clipboard")
+        self.window.statusBar().showMessage("Log copied", 2000)
 
     def clear_logs(self):
         self.log.clear()
-        self.window.statusBar().showMessage("Logs cleared")
 
     def read_log(self):
         text = bytes(self.process.readAllStandardError()).decode("utf-8")
@@ -2078,9 +2032,6 @@ class Application(QObject):
                     duration = self.crop_scan.segment.end - self.crop_scan.segment.start
                     seconds = float(self.progress_values["out_time_us"]) / 1000000
                     self.progress.setValue(min(99, int(seconds / duration * 100)))
-                    self.window.statusBar().showMessage(
-                        f"Detecting crop borders • {self.progress.value()}%"
-                    )
                     continue
                 if self.detecting:
                     self.read_log()
@@ -2099,10 +2050,13 @@ class Application(QObject):
                 speed = self.progress_values["speed"]
                 eta = ""
                 if speed != "N/A" and float(speed.rstrip("x")) > 0:
-                    eta = f" • ETA {(self.job.end - self.job.start - elapsed) / float(speed.rstrip('x')):.0f} s"
+                    remaining = (self.job.end - self.job.start - elapsed) / float(
+                        speed.rstrip("x")
+                    )
+                    eta = f", {remaining:.0f} s remaining"
                 self.window.statusBar().showMessage(
-                    f"Processing segment {self.export_index + 1}/{len(self.export_jobs)} • "
-                    f"{self.progress.value()}% • {self.progress_values['fps']} fps • {speed}{eta}"
+                    f"Exporting segment {self.export_index + 1} of {len(self.export_jobs)} "
+                    f"({self.progress_values['fps']} fps{eta})"
                 )
                 self.processing_position = self.job.start + max(0, elapsed)
 
@@ -2168,10 +2122,10 @@ class Application(QObject):
             self.running = False
             self.installing = False
             self.install_status.clear()
-            self.window.statusBar().showMessage("Ready")
+            self.install_status.hide()
             if code == 0 and status == QProcess.ExitStatus.NormalExit:
                 self.install_status.setText("Installed in File Explorer")
-                self.window.statusBar().showMessage("Installed in File Explorer")
+                self.install_status.show()
             self.update_enabled()
             return
         self.read_log()
@@ -2194,7 +2148,7 @@ class Application(QObject):
                 for job in self.export_jobs[: self.export_index + 1]:
                     job.output.unlink()
                 self.output = None
-                self.window.statusBar().showMessage("Canceled — output deleted")
+                self.window.statusBar().showMessage("Export canceled. Output deleted.")
         elif code != 0 or status != QProcess.ExitStatus.NormalExit:
             if (
                 code != 0
@@ -2220,10 +2174,10 @@ class Application(QObject):
                 self.start_export_job()
                 return
             self.window.statusBar().showMessage(
-                f"FFmpeg exited with code {code} — see Process log"
+                f"FFmpeg exited with code {code}. See the Log tab."
             )
         elif self.outcome == "stop":
-            self.window.statusBar().showMessage("Stopped — output saved")
+            self.window.statusBar().showMessage("Export stopped. Output saved.")
         elif detecting_crop:
             x, y, w, h = self.crop_scan.rect()
             self.set_preset("Custom")
@@ -2237,9 +2191,7 @@ class Application(QObject):
             )
             self.fit()
             self.progress.setValue(100)
-            self.window.statusBar().showMessage(
-                "Crop detection complete — selected segment updated"
-            )
+            self.window.statusBar().showMessage("Detected crop applied")
         elif detecting:
             self.replace_segments(self.scene_scan.ranges())
         else:
@@ -2248,9 +2200,9 @@ class Application(QObject):
                 self.start_export_job()
                 return
             self.progress.setValue(100)
-            self.window.statusBar().showMessage(
-                f"Complete — {len(self.export_jobs)} segments saved"
-            )
+            count = len(self.export_jobs)
+            message = f"Saved {count} {'segment' if count == 1 else 'segments'}"
+            self.window.statusBar().showMessage(message)
             self.done.add(self.job.source)
             self.refresh_files()
             if self.notify.isChecked():
@@ -2262,9 +2214,7 @@ class Application(QObject):
             else:
                 if self.advance.isChecked():
                     self.unload()
-                    self.window.statusBar().showMessage(
-                        f"Complete — {len(self.export_jobs)} segments saved"
-                    )
+                    self.window.statusBar().showMessage(message)
                 if self.quit_done.isChecked():
                     self.countdown("quit", self.quit_delay.value())
         if (
@@ -2282,6 +2232,8 @@ class Application(QObject):
         self.count_action = action
         self.count_remaining = seconds
         self.count_label.setText(f"{action.capitalize()} in {seconds} s")
+        self.count_label.show()
+        self.count_now.setText(f"{action.capitalize()} now")
         self.count_now.show()
         self.count_cancel.show()
         self.count_timer.start()
@@ -2290,7 +2242,7 @@ class Application(QObject):
 
     def count_tick(self):
         if self.count_action == "export" and not self.ready:
-            self.count_label.setText("Waiting for video to load")
+            self.count_label.setText("Export starts when the video loads")
             return
         self.count_remaining -= 1
         self.count_label.setText(
@@ -2310,7 +2262,7 @@ class Application(QObject):
     def count_cancelled(self):
         self.auto_export_pending = False
         self.count_timer.stop()
-        self.count_label.clear()
+        self.count_label.hide()
         self.count_now.hide()
         self.count_cancel.hide()
         self.update_enabled()
@@ -2347,7 +2299,6 @@ class Application(QObject):
         self.clear_segments_button.setEnabled(bool(self.segments) and not busy)
         self.segment_list.setEnabled(self.ready and not busy)
         self.check_update_action.setEnabled(not busy)
-        self.check_update_button.setEnabled(not busy)
         self.install_button.setEnabled(not busy)
         self.file_list.setEnabled(bool(self.paths) and not busy)
         self.select_none_button.setEnabled(self.index >= 0 and not busy)
@@ -2403,9 +2354,8 @@ class Application(QObject):
         if theme_changed:
             answer = QMessageBox.question(
                 self.window,
-                "Restart to apply appearance?",
-                "The app will restart to apply the selected appearance. "
-                "Unsaved segment edits will be lost. Continue?",
+                "Restart to apply theme?",
+                "Unsaved segment edits will be lost.",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
                 QMessageBox.StandardButton.Cancel,
             )

@@ -77,10 +77,9 @@ def step():
         phase = "export"
         controller.export_with_encoder("libx265")
     elif phase == "export" and not controller.running:
-        assert (
-            controller.window.statusBar().currentMessage()
-            == "Complete — 1 segments saved"
-        ), controller.log.toPlainText()
+        assert controller.window.statusBar().currentMessage() == "Saved 1 segment", (
+            controller.log.toPlainText()
+        )
         streams = json.loads(
             subprocess.check_output(
                 [
@@ -128,7 +127,7 @@ def step():
                     "presets": "Three cycles retained full-frame crop dimensions",
                     "half_center": "Matched a half crop followed by Center frame",
                     "audio": "aac",
-                    "file_lifecycle": "Export unloaded video; retained file reloaded with preview; Select none and Clear files released it",
+                    "file_lifecycle": "Export unloaded the video. The retained file reloaded with preview, and Deselect video and Clear files released it.",
                 },
                 indent=2,
             )
