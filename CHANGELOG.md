@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added confirmation for dropped folders with an option to import media from subfolders.
+
+### Changed
+
+- Enabled the desktop shortcut by default in the Windows installer.
+
 ## [0.8.6] - 2026-10-25
 
 ### Changed

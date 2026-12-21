@@ -51,7 +51,7 @@ Source: "{#FFmpegUrl}"; DestDir: "{localappdata}\{#MyAppName}\Cache\downloads"; 
 Source: "{localappdata}\{#MyAppName}\Cache\downloads\ffmpeg-{#FFmpegHash}.zip"; DestDir: "{app}\tools\ffmpeg"; ExternalSize: {#FFmpegSize}; Hash: "{#FFmpegHash}"; Flags: external extractarchive ignoreversion recursesubdirs createallsubdirs
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\application\.venv\Scripts\pythonw.exe"; Parameters: "-I -m fastvideocropper.installed"; WorkingDir: "{app}"; IconFilename: "{app}\application\src\fastvideocropper\FastVideoCropper-blue.ico"

@@ -1436,18 +1436,60 @@ class Application(QObject):
             self.add_paths(dialog.selectedFiles())
         dialog.deleteLater()
 
-    def add_paths(self, paths):
+    def confirm_folder_import(self, path):
+        dialog = QDialog(self.window)
+        dialog.setWindowTitle("Import folder")
+        layout = QVBoxLayout(dialog)
+        folder = QLabel(str(path))
+        folder.setTextFormat(Qt.TextFormat.PlainText)
+        folder.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        folder.setWordWrap(True)
+        layout.addWidget(folder)
+        recursive = QCheckBox("Import recursively")
+        layout.addWidget(recursive)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
+        import_button = buttons.addButton(
+            "Import folder", QDialogButtonBox.ButtonRole.AcceptRole
+        )
+        import_button.setDefault(True)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        import_recursively = recursive.isChecked()
+        dialog.deleteLater()
+        return accepted, import_recursively
+
+    def add_paths(self, paths, *, confirm_folders=False):
         videos = []
         for value in paths:
             path = Path(value).resolve()
             if path.is_dir():
-                videos.extend(
-                    child.resolve()
-                    for child in sorted(path.iterdir())
-                    if child.is_file()
-                    and child.suffix.lower()
-                    in (".mp4", ".mkv", ".mov", ".avi", ".webm")
-                )
+                recursive = False
+                if confirm_folders:
+                    accepted, recursive = self.confirm_folder_import(path)
+                    if not accepted:
+                        return
+                folders = [path]
+                folder_videos = []
+                while folders:
+                    for child in folders.pop().iterdir():
+                        if child.is_file() and child.suffix.lower() in (
+                            ".mp4",
+                            ".mkv",
+                            ".mov",
+                            ".avi",
+                            ".webm",
+                        ):
+                            folder_videos.append(child)
+                        elif (
+                            recursive
+                            and child.is_dir()
+                            and not child.is_symlink()
+                            and not child.is_junction()
+                        ):
+                            folders.append(child)
+                videos.extend(child.resolve() for child in sorted(folder_videos))
             else:
                 videos.append(path)
         for video in videos:
@@ -2462,7 +2504,10 @@ class Application(QObject):
                 and not self.loading
                 and not self.resolving_encoder
             ):
-                self.add_paths([url.toLocalFile() for url in event.mimeData().urls()])
+                self.add_paths(
+                    [url.toLocalFile() for url in event.mimeData().urls()],
+                    confirm_folders=True,
+                )
                 event.acceptProposedAction()
                 return True
             if watched is self.window and event.type() == QEvent.Type.Close:

@@ -2,10 +2,17 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QItemSelectionModel, QMimeData, QPointF, Qt, QUrl
+from PySide6.QtCore import QItemSelectionModel, QMimeData, QPointF, Qt, QTimer, QUrl
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtMultimedia import QMediaPlayer
-from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QTreeView
+from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QDialog,
+    QDialogButtonBox,
+    QLabel,
+    QTreeView,
+)
 
 from fastvideocropper import app
 
@@ -30,6 +37,9 @@ def folder(tmp_path, source):
     (path / "notes.txt").write_text("not a video")
     (path / "nested").mkdir()
     (path / "nested/deeper.mp4").write_bytes(source.read_bytes())
+    (path / "nested/notes.txt").write_text("not a video")
+    (path / "nested/subfolder").mkdir()
+    (path / "nested/subfolder/deepest.MOV").write_bytes(source.read_bytes())
     return path
 
 
@@ -94,9 +104,21 @@ def test_low_frame_rate_hevc_with_audio_loads_and_seeks(controller, qtbot, tmp_p
     c.player.pause()
 
 
-@pytest.mark.parametrize("target", ["panel", "list", "window"])
-@pytest.mark.parametrize("populated", [False, True])
-def test_folder_drop_appends(controller, qtbot, source, folder, target, populated):
+@pytest.mark.parametrize(
+    ("target", "populated", "action"),
+    [
+        ("panel", False, "import"),
+        ("list", False, "import"),
+        ("window", False, "import"),
+        ("panel", True, "import"),
+        ("list", True, "import"),
+        ("window", True, "import"),
+        ("window", False, "recursive"),
+        ("window", True, "cancel"),
+        ("window", False, "dismiss"),
+    ],
+)
+def test_folder_drop(controller, qtbot, source, folder, target, populated, action):
     c = controller
     if populated:
         c.add_paths([source])
@@ -124,11 +146,56 @@ def test_folder_drop_appends(controller, qtbot, source, folder, target, populate
         Qt.MouseButton.LeftButton,
         Qt.KeyboardModifier.NoModifier,
     )
+    before_drop = c.paths.copy()
+    confirmation = {}
+
+    def respond():
+        dialog = QApplication.activeModalWidget()
+        checkbox = dialog.findChild(QCheckBox)
+        buttons = dialog.findChild(QDialogButtonBox)
+        import_button = next(
+            button
+            for button in buttons.buttons()
+            if buttons.buttonRole(button) == QDialogButtonBox.ButtonRole.AcceptRole
+        )
+        cancel = buttons.button(QDialogButtonBox.StandardButton.Cancel)
+        confirmation.update(
+            path=dialog.findChild(QLabel).text(),
+            checkbox=checkbox.text(),
+            checked=checkbox.isChecked(),
+            import_button=import_button.text(),
+            paths=c.paths.copy(),
+        )
+        if action == "dismiss":
+            dialog.close()
+        elif action == "cancel":
+            cancel.click()
+        else:
+            checkbox.setChecked(action == "recursive")
+            import_button.click()
+
+    QTimer.singleShot(0, respond)
     QApplication.sendEvent(widget, drop)
     assert drop.isAccepted()
+    assert confirmation == {
+        "path": str(folder),
+        "checkbox": "Import recursively",
+        "checked": False,
+        "import_button": "Import folder",
+        "paths": before_drop,
+    }
+    if action in ("cancel", "dismiss"):
+        assert c.paths == before_drop
+        assert c.index == (0 if populated else -1)
+        assert not c.loading
+        return
     qtbot.waitUntil(lambda: c.ready, timeout=15000)
-    video = folder / "clip.MP4"
-    assert c.paths == ([source, video] if populated else [video, source])
+    imported = [folder / "clip.MP4"]
+    if action == "recursive":
+        imported.extend(
+            [folder / "nested/deeper.mp4", folder / "nested/subfolder/deepest.MOV"]
+        )
+    assert c.paths == ([source, *imported] if populated else [*imported, source])
     assert c.index == (1 if populated else 0)
 
 
